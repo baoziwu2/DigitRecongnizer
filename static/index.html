@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Digit Recognizer</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 16px;
+        }
+
+        canvas {
+            border: 1px solid #ccc;
+            touch-action: none;
+        }
+
+        .row {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .panel {
+            min-width: 260px;
+        }
+
+        button {
+            margin-right: 8px;
+            margin-top: 8px;
+        }
+
+        pre {
+            background: #f6f6f6;
+            padding: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>手写数字识别</h2>
+    <div class="row">
+        <div>
+            <canvas id="c" width="280" height="280"></canvas>
+            <div>
+                <button id="clear">清空</button>
+                <button id="predict">识别</button>
+            </div>
+            <p style="color:#666">建议居中，写大</p>
+        </div>
+
+        <div class="panel">
+            <h3>结果</h3>
+            <div>预测：<b id="pred">-</b></div>
+            <h4>概率</h4>
+            <pre id="probs">[]</pre>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("c");
+        const ctx = canvas.getContext("2d");
+
+        function resetCanvas() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        resetCanvas();
+
+        let drawing = false;
+        let last = null;
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            return { x, y };
+        }
+
+        canvas.addEventListener("pointerdown", (e) => {
+            drawing = true;
+            last = getPos(e);
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+            if (!drawing) return;
+            const p = getPos(e);
+
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 20;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            ctx.beginPath();
+            ctx.moveTo(last.x, last.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+
+            last = p;
+        });
+
+        window.addEventListener("pointerup", () => {
+            drawing = false;
+            last = null;
+        });
+
+        document.getElementById("clear").onclick = () => {
+            resetCanvas();
+            document.getElementById("pred").textContent = "-";
+            document.getElementById("probs").textContent = "[]";
+        };
+
+        document.getElementById("predict").onclick = async () => {
+            const dataUrl = canvas.toDataURL("image/png");
+            const resp = await fetch("http://127.0.0.1:8000/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ image_base64: dataUrl })
+            });
+            const json = await resp.json();
+            document.getElementById("pred").textContent = json.pred;
+            document.getElementById("probs").textContent = JSON.stringify(json.probs, null, 2);
+        };
+    </script>
+</body>
+
+</html>
